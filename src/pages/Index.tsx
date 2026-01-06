@@ -11,9 +11,10 @@ const Index = () => {
       {/* <Navbar /> */}
       <main>
         <HeroSection />
-        <ProductShowcase />
         <BannerCarousel/>
+        <ProductShowcase />
         <CategoriesSection />
+        <BannerCarousel/>
          <InstagramReels />
       </main>
     </div>

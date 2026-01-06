@@ -2,8 +2,9 @@ import axios from "axios";
 import { signIn } from "../redux/slices/authSlice";
 
 // Base URL for the API endpoints
-export const BASE_URL = 'https://monkfish-app-phfed.ondigitalocean.app/api';
-// export const BASE_URL = 'http://localhost:1209/api';
+// export const BASE_URL = 'https://monkfish-app-phfed.ondigitalocean.app/api';
+// export const BASE_URL = 'https://oyster-app-u5rld.ondigitalocean.app/api';
+export const BASE_URL = 'http://localhost:1209/api';
 
 /**
  * Handles user login using a phone number.
@@ -36,15 +37,30 @@ export const loginUser = async (mobile, dispatch) => {
 
 /**
  * Fetches a list of all products.
+ * @param {Object} params - The parameters for fetching products.
+ * @param {number} [params.page=1] - Page number for pagination
+ * @param {number} [params.limit=12] - Number of items per page
+ * @param {string} [params.category] - Product category filter
  * @returns {Promise<Array<object>>} An array of product objects.
  */
-export const getAllProducts = async () => {
+export const getAllProducts = async (params = {}) => {
   try {
-    const response = await axios.get(`${BASE_URL}/products`);
+    const { page = 1, limit = 12, category } = params;
+
+    // Build query string
+    const query = new URLSearchParams();
+    query.append("page", page.toString());
+    query.append("limit", limit.toString());
+    if (category) query.append("category", category);
+
+    const response = await axios.get(`${BASE_URL}/products?${query.toString()}`);
+
+    // Return the backend data directly
     return response.data;
   } catch (error) {
     const errorMsg =
-      error.response?.data?.message || "Failed to fetch products. Please try again.";
+      error.response?.data?.message ||
+      "Failed to fetch products. Please try again.";
     throw new Error(errorMsg);
   }
 };
@@ -141,11 +157,13 @@ export const verifyPayment = async (orderId, paymentId, signature) => {
     throw error;
   }
 };
-export const Razorpay = () => {
-  try {
 
-  } catch (error) {
 
-  }
-}
+export const createShiprocketCheckout = async (items, redirectUrl) => {
+  const res = await axios.get(`${BASE_URL}/shiprocket/checkout/create`, {
+    items,
+    redirectUrl,
+  });
+  return res.data;
+};
 

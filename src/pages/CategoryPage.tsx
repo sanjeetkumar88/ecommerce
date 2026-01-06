@@ -1,120 +1,151 @@
-import { useParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { useState, useEffect } from 'react';
+import { useParams } from "react-router-dom";
+import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { Grid, List } from "lucide-react";
 
-import ProductCard from '../components/ProductCard';
-import { getAllProducts } from '../APi/api.js'; // ✅ Import your API function
-import { Grid, List } from 'lucide-react';
+import ProductCard from "../components/ProductCard";
+import { getAllProducts } from "../APi/api";
+
+const ITEMS_PER_PAGE = 12;
 
 const CategoryPage = () => {
   const { category } = useParams();
-  const [products, setProducts] = useState([]);
-  const [sortBy, setSortBy] = useState('name');
-  const [viewMode, setViewMode] = useState('grid');
+
+  const [products, setProducts] = useState<any[]>([]);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [sortBy, setSortBy] = useState("name");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
-  // Fetch products from API on mount
-  useEffect(() => {
-    const fetchProducts = async () => {
+  const [currentPage, setCurrentPage] = useState(1);
+
+  /* ---------------- FETCH PRODUCTS ---------------- */
+  const fetchProducts = async (page = 1) => {
+    try {
       setLoading(true);
-      try {
-        const data = await getAllProducts();
-        setProducts(data);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
+      setError("");
 
-    fetchProducts();
-  }, []);
+      const res = await getAllProducts({
+        page,
+        limit: ITEMS_PER_PAGE,
+        category: category?.toLowerCase() !== "all" ? category : undefined,
+      });
 
-  // Filter by category param (route param)
-  const getFilteredProducts = () => {
-    if (!category) return products;
-
-    switch (category) {
-      case 'bestsellers':
-        return products.filter((p) => p.isFeatured || p.isBestSeller);
-      default:
-        return products.filter((p) => p.categoryId?.toLowerCase() === category.toLowerCase());
+      const data = res?.data;
+      setProducts(data?.products || []);
+      setTotalProducts(data?.total || 0);
+    } catch (err) {
+      setError("Failed to load products");
+    } finally {
+      setLoading(false);
     }
   };
 
-  const filteredProducts = getFilteredProducts();
+  useEffect(() => {
+    setCurrentPage(1);
+    fetchProducts(1);
+  }, [category]);
 
-  // Sort products
-  const sortedProducts = [...filteredProducts].sort((a, b) => {
-    if (sortBy === 'name') return a.name.localeCompare(b.name);
-    if (sortBy === 'price') return a.price - b.price;
-    return 0;
-  });
+  const totalPages = Math.ceil(totalProducts / ITEMS_PER_PAGE);
+
+  const handlePageChange = (page: number) => {
+    if (page < 1 || page > totalPages) return;
+    setCurrentPage(page);
+    fetchProducts(page);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <motion.section
       className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
     >
       <h1 className="text-3xl font-bold mb-6 capitalize">
-        {category ? category.replace('-', ' ') : 'All Products'}
+        {category && category.toLowerCase() !== "all"
+          ? category.replace("-", " ")
+          : "All Products"}
       </h1>
 
-      {/* Loading and error states */}
       {loading ? (
-        <p>Loading products...</p>
+        <p className="text-center">Loading products…</p>
       ) : error ? (
-        <p className="text-red-500">{error}</p>
+        <p className="text-center text-red-500">{error}</p>
+      ) : products.length === 0 ? (
+        <p className="text-center text-muted-foreground">No products found</p>
       ) : (
         <>
-          {/* Controls */}
+          {/* CONTROLS */}
           <div className="flex justify-between items-center mb-8">
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="border border-border rounded-md p-2 bg-card"
+              className="border rounded-md p-2 bg-card"
             >
               <option value="name">Sort by Name</option>
               <option value="price">Sort by Price</option>
             </select>
 
-            <div className="flex space-x-4 text-foreground cursor-pointer">
+            <div className="flex space-x-4">
               <Grid
                 size={24}
-                className={viewMode === 'grid' ? 'text-primary' : ''}
-                onClick={() => setViewMode('grid')}
+                className={`cursor-pointer ${viewMode === "grid" ? "text-primary" : ""}`}
+                onClick={() => setViewMode("grid")}
               />
               <List
                 size={24}
-                className={viewMode === 'list' ? 'text-primary' : ''}
-                onClick={() => setViewMode('list')}
+                className={`cursor-pointer ${viewMode === "list" ? "text-primary" : ""}`}
+                onClick={() => setViewMode("list")}
               />
             </div>
           </div>
 
-          {/* Products View */}
-          {viewMode === 'grid' ? (
+          {/* PRODUCTS */}
+          {viewMode === "grid" ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-              {sortedProducts.length > 0 ? (
-                sortedProducts.map((product) => (
-                  <ProductCard key={product._id || product.id} product={product} />
-                ))
-              ) : (
-                <p>No products found in this category.</p>
-              )}
+              {products.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
             </div>
           ) : (
             <div className="flex flex-col space-y-4">
-              {sortedProducts.length > 0 ? (
-                sortedProducts.map((product) => (
-                  <ProductCard key={product._id || product.id} product={product} viewMode="list" />
-                ))
-              ) : (
-                <p>No products found in this category.</p>
-              )}
+              {products.map((product) => (
+                <ProductCard key={product.id} product={product} viewMode="list" />
+              ))}
+            </div>
+          )}
+
+          {/* PAGINATION */}
+          {totalPages > 1 && (
+            <div className="flex justify-center items-center gap-2 mt-10">
+              <button
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={currentPage === 1}
+                className="px-3 py-1 border rounded disabled:opacity-50"
+              >
+                Prev
+              </button>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                <button
+                  key={page}
+                  onClick={() => handlePageChange(page)}
+                  className={`px-3 py-1 border rounded ${
+                    page === currentPage ? "bg-primary text-white" : ""
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+
+              <button
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                className="px-3 py-1 border rounded disabled:opacity-50"
+              >
+                Next
+              </button>
             </div>
           )}
         </>

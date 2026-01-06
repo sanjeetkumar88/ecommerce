@@ -5,25 +5,24 @@ import { Instagram, ExternalLink } from "lucide-react";
 const InstagramReels = () => {
   const [reels] = useState([
     {
-  id: "1",
-  code: "DRUG1jeAQUQ",
-  url: "https://www.instagram.com/reel/DRUG1jeAQUQ/embed",
-  link: "https://www.instagram.com/reel/DRUG1jeAQUQ/",
-  caption: "Reel 1",
-}
-,
+      id: "1",
+      code: "DQCrBzNEzce",
+      url: "https://www.instagram.com/reel/DQCrBzNEzce/embed",
+      link: "https://www.instagram.com/reel/DQCrBzNEzce/",
+      caption: "Reel 1",
+    },
     {
       id: "2",
       code: "DQ3bhaVjO8W",
-      url: "https://www.instagram.com/p/DQ3bhaVjO8W/embed",
-      link: "https://www.instagram.com/p/DQ3bhaVjO8W/",
+      url: "https://www.instagram.com/reel/DQ3bhaVjO8W/embed",
+      link: "https://www.instagram.com/reel/DQ3bhaVjO8W/",
       caption: "Reel 2",
     },
     {
       id: "3",
       code: "DQZRWqCgbFY",
-      url: "https://www.instagram.com/p/DQZRWqCgbFY/embed",
-      link: "https://www.instagram.com/p/DQZRWqCgbFY/",
+      url: "https://www.instagram.com/reel/DQZRWqCgbFY/embed",
+      link: "https://www.instagram.com/reel/DQZRWqCgbFY/",
       caption: "Reel 3",
     },
   ]);
@@ -34,10 +33,7 @@ const InstagramReels = () => {
     hidden: { opacity: 0 },
     visible: {
       opacity: 1,
-      transition: {
-        staggerChildren: 0.2,
-        delayChildren: 0.1,
-      },
+      transition: { staggerChildren: 0.2, delayChildren: 0.1 },
     },
   };
 
@@ -47,18 +43,14 @@ const InstagramReels = () => {
       opacity: 1,
       y: 0,
       rotateX: 0,
-      transition: {
-        duration: 0.6,
-        type: "spring",
-        stiffness: 100,
-      },
+      transition: { duration: 0.6, type: "spring", stiffness: 100 },
     },
   };
 
   return (
     <section className="min-h-screen py-20 bg-gradient-to-br from-purple-50 via-pink-50 to-orange-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
+
         {/* Header */}
         <motion.div
           className="text-center mb-16"
@@ -79,13 +71,13 @@ const InstagramReels = () => {
           <h1 className="text-5xl md:text-6xl font-bold mb-4 bg-gradient-to-r from-purple-600 via-pink-600 to-orange-600 bg-clip-text text-transparent">
             Latest Instagram Reels
           </h1>
-          
+
           <p className="text-xl text-gray-600 max-w-2xl mx-auto mb-6">
             Check out the newest reels from @{username}
           </p>
 
           <motion.a
-            href="https://www.instagram.com/kawaiworld15/?igsh=MXJlbjdyemI4anZydQ%3D%3D#"
+            href="https://www.instagram.com/kawaiworld15/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-full font-semibold shadow-lg hover:shadow-xl transition-all"
@@ -131,7 +123,7 @@ const InstagramReels = () => {
                 </motion.div>
 
                 {/* Reel Number */}
-                <div className="absolute top-4 left-4 z-10 bg-black/70 backdrop-blur-sm text-white px-3 py-1 rounded-full text-sm font-semibold">
+                <div className="absolute top-4 left-4 z-10 bg-black/70 text-white px-3 py-1 rounded-full text-sm font-semibold">
                   Reel #{index + 1}
                 </div>
 
@@ -142,11 +134,11 @@ const InstagramReels = () => {
                     width="100%"
                     height="600"
                     frameBorder="0"
+                    allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
                     allowFullScreen
                     loading="lazy"
                     title={`Instagram Reel ${index + 1}`}
                     className="w-full"
-                    allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
                   />
                 </div>
 
@@ -166,6 +158,7 @@ const InstagramReels = () => {
             </motion.div>
           ))}
         </motion.div>
+
       </div>
     </section>
   );

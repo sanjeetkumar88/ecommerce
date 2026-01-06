@@ -14,7 +14,8 @@ import {
 import { useCart } from "../contexts/CartContext";
 import { toast } from "../hooks/use-toast";
 
-import { createOrder } from "../APi/api.js"; 
+
+import { createOrder,createShiprocketCheckout } from "../APi/api.js"; 
 
 import {
   getRazorpayKey,
@@ -27,8 +28,9 @@ declare global {
     Razorpay: any;
   }
 }
-export const BASE_URL = 'https://monkfish-app-phfed.ondigitalocean.app/api';
-const razorpayKey = "rzp_test_Rd9FMehTGXSduO";
+// export const BASE_URL = 'https://monkfish-app-phfed.ondigitalocean.app/api';
+export const BASE_URL = 'http://localhost:1209/api';
+// const razorpayKey = "rzp_test_Rd9FMehTGXSduO";
 // Small fallback map: color name -> hex (used if cart item doesn't already include a hex)
 const COLOR_MAP = {
   blue: "#3b82f6",
@@ -149,7 +151,8 @@ const Checkout = () => {
       console.log("Creating payment order for order ID:", orderId);
       const response = await axios.post(`${BASE_URL}/orders/${orderId}/checkout`);
       console.log("Payment order created:", response.data);
-      return response.data;
+      return response.data.checkoutOrder;
+
     } catch (error) {
       console.error('Error creating payment order:', error);
       throw error;
@@ -157,307 +160,224 @@ const Checkout = () => {
   };
 
   // Razorpay integration
-  const displayRazorpay = async (orderData) => {
-    try {
-      // Load Razorpay script
-      const isScriptLoaded = await loadRazorpayScript();
-      // console.log("Razorpay script loaded:", isScriptLoaded);
+const displayRazorpay = async (order) => {
+  const isLoaded = await loadRazorpayScript();
+  if (!isLoaded) {
+    throw new Error("Razorpay SDK failed to load");
+  }
 
-      if (!isScriptLoaded) {
-        toast({
-          title: "Payment Gateway Error",
-          description: "Razorpay SDK failed to load. Please check your internet connection.",
-          variant: "destructive",
-        });
-        throw new Error("Failed to load Razorpay script");
-      }
+  const options = {
+    key: order.key,
+    amount: Math.round(order.amount * 100),
+    currency: order.currency,
+    name: "Your Store",
+    description: "Order Payment",
+    order_id: order.razorpayOrderId,
+    handler: async function (response) {
+  const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = response;
 
-      // Verify Razorpay is available
-      if (typeof window.Razorpay === 'undefined') {
-        console.error("Razorpay object not found on window");
-        toast({
-          title: "Payment Gateway Error",
-          description: "Payment gateway not initialized. Please refresh and try again.",
-          variant: "destructive",
-        });
-        throw new Error("Razorpay not initialized");
-      }
+  try {
+    await verifyPayment(razorpay_order_id, razorpay_payment_id, razorpay_signature);
+    alert("Payment verified successfully!");
+  } catch (error) {
+    console.error("Payment verification failed:", error);
+    alert("Payment verification failed. Check console.");
+  }
+},
 
-
-
-      // Validate order data
-      if (!orderData.orderId || !orderData.amount) {
-        console.error("Invalid order data:", orderData);
-        toast({
-          title: "Order Error",
-          description: "Invalid payment order data. Please try again.",
-          variant: "destructive",
-        });
-        throw new Error("Invalid order data");
-      }
-      const options = {
-        key: razorpayKey,
-        amount: orderData.amount*100,
-        currency: orderData.currency || "INR",
-        name: "Techie Delight",
-        description: `Order Payment - ${orderData.orderNumber}`,
-        order_id: orderData.orderId,
-        prefill: {
-          name: `${formData.firstName} ${formData.lastName}`,
-          email: formData.email,
-          contact: `${formData.countryCode}${formData.phone}`,
-        },
-        theme: {
-          color: '#8B5CF6',
-        },
-        handler: function (response) {
-          console.log('Payment success response:', response);
-
-          try {
-            verifyPayment(
-              response.razorpay_order_id,
-              response.razorpay_payment_id,
-              response.razorpay_signature
-            )
-
-
-          } catch (error) {
-            console.error('Payment verification failed:', error);
-            toast({
-              title: "Payment Verification Failed",
-              description: "Please contact support with your payment details.",
-              variant: "destructive",
-            });
-            setIsProcessing(false);
-          }
-        }
-        ,
-        modal: {
-          ondismiss: function () {
-            console.log("Payment modal dismissed by user");
-            toast({
-              title: "Payment Cancelled",
-              description: "You cancelled the payment. Please try again to complete your order.",
-              variant: "destructive",
-            });
-            setIsProcessing(false);
-          }
-        }
-      };
-
-      const razorpay = new window.Razorpay(options);
-      razorpay.open();
-
-    } catch (error) {
-      console.error("Error in displayRazorpay:", error);
-      throw error;
-    }
   };
+
+  const rzp = new window.Razorpay(options); // ✅ Now safe
+  rzp.open();
+};
+
+
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+  e.preventDefault();
 
-    // Step navigation logic
-    if (currentStep === 1) {
-      if (
-        !formData.firstName ||
-        !formData.lastName ||
-        !formData.email ||
-        !formData.phone ||
-        !formData.addressLine1 ||
-        !formData.city ||
-        !formData.state ||
-        !formData.postalCode
-      ) {
-        toast({
-          title: "Validation Error",
-          description: "Please fill all required shipping fields (marked with *).",
-          variant: "destructive",
-        });
-        return;
-      }
-      setCurrentStep(2);
-      return;
-    }
-
-    if (currentStep === 2) {
-      setCurrentStep(3);
-      return;
-    }
-
-    // Step 3: Place order
-    setIsProcessing(true);
-
-    // Get userId from localStorage
-    const storedUser = localStorage.getItem("user");
-    let userId = null;
-    if (storedUser) {
-      try {
-        const userObj = JSON.parse(storedUser);
-        userId = userObj?.user?._id || userObj?._id || null;
-      } catch (err) {
-        console.error("Error parsing stored user:", err);
-      }
-    }
-
-    if (!userId) {
+  if (currentStep === 1) {
+    if (
+      !formData.firstName ||
+      !formData.lastName ||
+      !formData.email ||
+      !formData.phone ||
+      !formData.addressLine1 ||
+      !formData.city ||
+      !formData.state ||
+      !formData.postalCode
+    ) {
       toast({
-        title: "User Not Authenticated",
-        description: "Please log in before placing an order.",
+        title: "Validation Error",
+        description: "Please fill all required shipping fields (marked with *).",
         variant: "destructive",
       });
-      setIsProcessing(false);
       return;
     }
+    setCurrentStep(2);
+    return;
+  }
 
-    const fullPhoneNumber = `${formData.countryCode}${formData.phone}`;
+  if (currentStep === 2) {
+    setCurrentStep(3);
+    return;
+  }
 
-    // Prepare base order payload
-    const baseOrderData = {
-      userId,
-      orderNumber: `ORD-${new Date()
-        .toISOString()
-        .slice(0, 10)
-        .replace(/-/g, "")}-${Math.floor(Math.random() * 1000)}`,
-      currency: "INR",
-      items: state.items.map((item) => ({
-        productId: item.id,
-        variantId:item.variantId,
-        quantity: item.quantity,
-        unitPrice: item.price,
-        totalPrice: parseFloat((item.price * item.quantity).toFixed(2)),
-        productName: item.name,
-        productSku: "N/A",
-      })),
-      billingAddress: {
-        type: "billing",
-        name: `${formData.firstName} ${formData.lastName}`,
-        company: formData.company || "",
-        addressLine1: formData.addressLine1,
-        addressLine2: formData.addressLine2,
-        city: formData.city,
-        state: formData.state,
-        postalCode: formData.postalCode,
-        country: formData.country,
-        phone: fullPhoneNumber,
-      },
-      shippingAddress: {
-        type: "shipping",
-        name: `${formData.firstName} ${formData.lastName}`,
-        addressLine1: formData.addressLine1,
-        addressLine2: formData.addressLine2,
-        city: formData.city,
-        state: formData.state,
-        postalCode: formData.postalCode,
-        country: formData.country,
-        phone: fullPhoneNumber,
-      },
-      subtotal: parseFloat(subtotal.toFixed(2)),
-      taxAmount: parseFloat(taxAmount.toFixed(2)),
-      shippingAmount: shippingAmount,
-      discountAmount: parseFloat(discountAmount.toFixed(2)),
-      totalAmount: parseFloat(totalAmount.toFixed(2)),
-      orderStatus: "pending",
-      paymentStatus: "pending",
-    };
+  // Step 3: Place order
+  setIsProcessing(true);
 
-    console.log("Order Payload being sent:", baseOrderData);
-
-    if (formData.shippingMethod === "Cash on Delivery") {
-      // COD flow
-      try {
-        const orderData = {
-          ...baseOrderData,
-          paymentMethod: "cod",
-          paymentStatus: "pending",
-        };
-
-        const order = await createOrder(orderData);
-
-        toast({
-          title: "Order placed successfully! 🎉",
-          description: `Order ID: ${order._id}`,
-        });
-
-        clearCart();
-        navigate(`/order/${userId}`);
-      } catch (err) {
-        console.error("COD Order Failed:", err);
-        toast({
-          title: "Order Failed",
-          description: err.message || "Something went wrong.",
-          variant: "destructive",
-        });
-      } finally {
-        setIsProcessing(false);
-      }
-    } else {
-      // Online / Razorpay flow
-      try {
-        // Step 1: Create order in your database with pending payment status
-        const orderData = {
-          ...baseOrderData,
-          paymentMethod: "upi",
-          paymentStatus: "pending",
-          orderStatus: "pending",
-        };
-
-        const order = await createOrder(orderData);
-        // console.log("Order created:", order);
-
-        if (!order || !order._id) {
-          throw new Error("Failed to create order in database");
-        }
-
-        const orderId = order._id;
-
-        // Step 2: Create Razorpay order
-        const orderResult = await createPaymentOrder(orderId);
-        console.log("Payment order created:", orderResult);
-
-        if (!orderResult || !orderResult.orderId) {
-          throw new Error("Failed to create Razorpay order");
-        }
-
-        // Step 3: Open Razorpay payment modal and wait for payment
-        await displayRazorpay(orderResult);
-
-        // Step 4: Payment successful and verified in displayRazorpay handler
-        toast({
-          title: "Order placed successfully! 🎉",
-          description: "Your payment has been processed.",
-        });
-
-        clearCart();
-        navigate(`/order/${userId}`);
-      } catch (err) {
-        console.error("Payment / Order error:", err);
-
-        // Handle different error types
-        let errorMessage = "Something went wrong. Please try again.";
-
-        if (err.message === "Payment cancelled by user") {
-          errorMessage = "Payment was cancelled. Your order has not been placed.";
-        } else if (err.message?.includes("create order")) {
-          errorMessage = "Failed to create order. Please try again.";
-        } else if (err.message?.includes("Razorpay")) {
-          errorMessage = "Payment gateway error. Please try again.";
-        } else if (err.error?.description) {
-          errorMessage = err.error.description;
-        } else if (err.message) {
-          errorMessage = err.message;
-        }
-
-        toast({
-          title: "Payment / Order Failed",
-          description: errorMessage,
-          variant: "destructive",
-        });
-      } finally {
-        setIsProcessing(false);
-      }
+  const storedUser = localStorage.getItem("user");
+  let userId = null;
+  if (storedUser) {
+    try {
+      const userObj = JSON.parse(storedUser);
+      userId = userObj?.user?._id || userObj?._id || null;
+    } catch (err) {
+      console.error("Error parsing stored user:", err);
     }
+  }
+
+  if (!userId) {
+    toast({
+      title: "User Not Authenticated",
+      description: "Please log in before placing an order.",
+      variant: "destructive",
+    });
+    setIsProcessing(false);
+    return;
+  }
+
+  const fullPhoneNumber = `${formData.countryCode}${formData.phone}`;
+
+  const baseOrderData = {
+    userId,
+    orderNumber: `ORD-${new Date()
+      .toISOString()
+      .slice(0, 10)
+      .replace(/-/g, "")}-${Math.floor(Math.random() * 1000)}`,
+    currency: "INR",
+    items: state.items.map((item) => ({
+      productId: item.id,
+      variantId: item.variantId,
+      quantity: item.quantity,
+      unitPrice: item.price,
+      totalPrice: parseFloat((item.price * item.quantity).toFixed(2)),
+      productName: item.name,
+      productSku: item.sku,
+    })),
+    billingAddress: {
+      type: "billing",
+      name: `${formData.firstName} ${formData.lastName}`,
+      company: formData.company || "",
+      addressLine1: formData.addressLine1,
+      addressLine2: formData.addressLine2,
+      city: formData.city,
+      state: formData.state,
+      postalCode: formData.postalCode,
+      country: formData.country,
+      phone: fullPhoneNumber,
+    },
+    shippingAddress: {
+      type: "shipping",
+      name: `${formData.firstName} ${formData.lastName}`,
+      addressLine1: formData.addressLine1,
+      addressLine2: formData.addressLine2,
+      city: formData.city,
+      state: formData.state,
+      postalCode: formData.postalCode,
+      country: formData.country,
+      phone: fullPhoneNumber,
+    },
+    subtotal: parseFloat(subtotal.toFixed(2)),
+    taxAmount: parseFloat(taxAmount.toFixed(2)),
+    shippingAmount: shippingAmount,
+    discountAmount: parseFloat(discountAmount.toFixed(2)),
+    totalAmount: parseFloat(totalAmount.toFixed(2)),
+    orderStatus: "pending",
+    paymentStatus: "pending",
   };
+
+  console.log("Order Payload being sent:", baseOrderData);
+  console.log("Selected Payment Method:", formData.shippingMethod);
+
+  if (formData.shippingMethod === "Cash on Delivery") {
+    // COD flow (unchanged)
+    try {
+      const orderData = {
+        ...baseOrderData,
+        paymentMethod: "cod",
+        paymentStatus: "pending",
+      };
+
+      const order = await createOrder(orderData);
+
+      toast({
+        title: "Order placed successfully! 🎉",
+        description: `Order ID: ${order._id}`,
+      });
+
+      clearCart();
+      navigate(`/order/${userId}`);
+    } catch (err) {
+      console.error("COD Order Failed:", err);
+      toast({
+        title: "Order Failed",
+        description: err.message || "Something went wrong.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  } else {
+    // Shiprocket Checkout flow
+    try {
+      // 1️⃣ Create order in your DB first
+      const orderData = {
+        ...baseOrderData,
+        paymentMethod: "upi",
+        paymentStatus: "pending",
+        orderStatus: "pending",
+      };
+
+      const order = await createOrder(orderData);
+
+      console.log("Order created for Shiprocket Checkout:", order);
+
+      // if (!order || !order._id) throw new Error("Failed to create orderrrr");
+
+      // 2️⃣ Call backend to get Shiprocket Checkout URL / token
+      const shiprocketData = await createShiprocketCheckout(
+        state.items,
+        `${window.location.origin}/order/${userId}` // redirect after payment
+      );
+
+      if (!shiprocketData || !shiprocketData.checkout_url) {
+        throw new Error("Failed to initialize Shiprocket Checkout");
+      }
+
+      // 3️⃣ Open Shiprocket Checkout in a new window
+      window.open(shiprocketData.checkout_url, "_blank");
+
+      toast({
+        title: "Redirecting to Shiprocket Checkout...",
+        description: "Complete your payment to finalize the order.",
+      });
+
+      clearCart();
+      navigate(`/order/${userId}`);
+    } catch (err) {
+      console.error("Shiprocket Checkout error:", err);
+      toast({
+        title: "Payment / Order Failed",
+        description: err.message || "Something went wrong.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  }
+};
+
   if (state.items.length === 0) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -940,7 +860,7 @@ const Checkout = () => {
                   </span>
                 </div>
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Tax (8%)</span>
+                  <span>Tax (18%)</span>
                   <span>₹{taxAmount.toFixed(2)}</span>
                 </div>
                 <div className="border-t border-border pt-4">

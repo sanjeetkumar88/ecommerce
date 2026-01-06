@@ -11,6 +11,9 @@ const SignInModal = ({ isOpen, onClose, onSignIn }) => {
   const [loading, setLoading] = useState(false);
   const dispatch = useDispatch();
 
+  // Debug props (optional)
+  console.log("SignInModal Props:", { isOpen, onClose, onSignIn });
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -23,11 +26,23 @@ const SignInModal = ({ isOpen, onClose, onSignIn }) => {
 
     try {
       setLoading(true);
+
       const user = await loginUser(mobile, dispatch);
-      onSignIn(user);
-      onClose();
+
+      // **Safety Check**
+      if (typeof onSignIn === "function") {
+        onSignIn(user);
+      } else {
+        console.error("❌ onSignIn is NOT a function");
+      }
+
+      if (typeof onClose === "function") {
+        onClose();
+      }
+
     } catch (err) {
-      setError(err.message);
+      console.error("Sign-in error:", err);
+      setError(err?.message || "Something went wrong. Try again.");
     } finally {
       setLoading(false);
     }
@@ -69,7 +84,9 @@ const SignInModal = ({ isOpen, onClose, onSignIn }) => {
                 placeholder="Enter Mobile Number"
                 required
                 value={mobile}
-                onChange={(e) => setMobile(e.target.value)}
+                onChange={(e) =>
+                  setMobile(e.target.value.replace(/[^0-9]/g, "").slice(0, 10))
+                }
                 className="w-full px-4 py-2 border border-border rounded-md text-sm outline-none focus:ring-2 focus:ring-primary"
                 disabled={loading}
               />

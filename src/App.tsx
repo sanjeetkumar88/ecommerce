@@ -23,11 +23,13 @@ import TermsOfUse from "./components/TermsOfUse";
 import PrivacyPolicy from "./components/PrivacyPolicy";
 import Disclaimer from "./components/Disclaimer";
 import ShippingPolicy from "./components/ShippingPolicy";
+import OrderSuccess from "./components/OrderSuccess";
+import CheckoutSuccess from "./components/PaymentSuccess";
 
 const queryClient = new QueryClient();
 
 const App = () => (
-  <Provider store={store}> {/* ✅ Redux Provider wrapper added */}
+  <Provider store={store}>
     <QueryClientProvider client={queryClient}>
       <CartProvider>
         <TooltipProvider>
@@ -38,18 +40,29 @@ const App = () => (
             <CartSidebar />
             <Navbar />
             <Routes>
-              <Route path="/" element={<Index />} />
-              <Route path="/product/:id" element={<ProductDetail />} />
-              <Route path="/category/:category" element={<CategoryPage />} />
-              <Route path="/checkout" element={<Checkout />} />
-               <Route path="/order/:userId" element={<Order />} />
-              <Route path="*" element={<NotFound />} />
-              <Route path="/return-policy" element={<ShippingReturnPolicy />} />
-              <Route path="/terms&use" element={<TermsOfUse />} />
-              <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-              <Route path="/disclaimer" element={<Disclaimer />} />
-              <Route path="/shipping-policy" element={<ShippingPolicy />} />
-            </Routes>
+  <Route path="/" element={<Index />} />
+
+  {/* Product & Category */}
+  <Route path="/product/:id" element={<ProductDetail />} />
+  <Route path="/category/:category" element={<CategoryPage />} />
+
+  {/* Checkout & Orders */}
+  <Route path="/checkout" element={<Checkout />} />
+  <Route path="/checkout/success" element={<CheckoutSuccess />} />
+
+  <Route path="/order/:userId" element={<Order />} />
+  <Route path="/order/success" element={<OrderSuccess />} />
+
+  {/* Policies */}
+  <Route path="/return-policy" element={<ShippingReturnPolicy />} />
+  <Route path="/terms&use" element={<TermsOfUse />} />
+  <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+  <Route path="/disclaimer" element={<Disclaimer />} />
+  <Route path="/shipping-policy" element={<ShippingPolicy />} />
+
+  {/* ❗ ALWAYS KEEP THIS LAST */}
+  <Route path="*" element={<NotFound />} />
+</Routes>
             <Footer />
           </BrowserRouter>
         </TooltipProvider>

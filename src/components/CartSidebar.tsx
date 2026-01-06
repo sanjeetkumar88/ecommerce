@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import { selectUser } from '../redux/slices/authSlice';
 import { useState } from 'react';
 import SignInModal from './SignInModal';
+import ShiprocketCheckoutButton from './ShiprocketCheckoutButton';
 
 const CartSidebar = () => {
   const { state, removeItem, updateQuantity, closeCart } = useCart();
@@ -233,7 +234,7 @@ const CartSidebar = () => {
                     <span className="text-2xl font-bold text-primary">₹{state.total.toFixed(2)}</span>
                   </div>
 
-                  <motion.button
+                  {/* <motion.button
                     className="w-full bg-gradient-to-r from-success to-accent text-success-foreground py-4 rounded-2xl font-bold text-lg flex items-center justify-center space-x-3 shadow-playful hover:shadow-glow disabled:from-gray-400 disabled:to-gray-500 disabled:shadow-none disabled:cursor-not-allowed"
                     onClick={handleCheckout}
                     whileHover={{ scale: 1.02 }}
@@ -242,7 +243,9 @@ const CartSidebar = () => {
                     <CreditCard size={24} />
                     <span>Checkout</span>
                     <span className="text-xl">🚀</span>
-                  </motion.button>
+                  </motion.button> */}
+
+                  <ShiprocketCheckoutButton />
 
                   <p className="text-xs text-center text-muted-foreground">Secure checkout • Free shipping on orders over $50</p>
                 </div>
